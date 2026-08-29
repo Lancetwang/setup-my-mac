@@ -1,0 +1,39 @@
+# Personal, non-secret defaults for setup-my-mac.
+# Keep subscription URLs, OAuth codes, tokens, and passwords out of this file.
+
+[identity]
+github_login = "Lancetwang"
+git_name = "Lancetwang"
+git_email_mode = "github_noreply"
+default_branch = "main"
+
+[terminal]
+font_family = "JetBrains Mono"
+font_style = "Medium"
+font_size = 16
+cursor_style = "bar"
+show_tabs = true
+inherit_font_size = true
+
+[proxy]
+clash_mode = "rule"
+allow_lan = false
+enable_tun = false
+configure_terminal = true
+configure_codex = true
+enable_system_proxy = false
+no_proxy = ["localhost", "127.0.0.1", "::1"]
+
+[python]
+configure_pip = true
+configure_uv = true
+probe_mirrors = true
+probe_rounds = 7
+
+[brew]
+# Homebrew is optional. Keep false so the skill can finish without it.
+install_if_missing = false
+
+[clash]
+app_name = "Clash Verge Rev"
+release_policy = "official-first-checksummed-fallback"

@@ -1,0 +1,8 @@
+.DS_Store
+.setup-my-mac/
+state.json
+*.log
+*.dmg
+*.zip
+*.tar.gz
+.env
