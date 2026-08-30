@@ -3,6 +3,8 @@ set -uo pipefail
 
 root="${HOME:?HOME is required}"
 network=false
+proxy_url=""
+script_dir="$(cd "$(dirname "$0")" && pwd)"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --root)
@@ -14,8 +16,13 @@ while [[ $# -gt 0 ]]; do
       network=true
       shift
       ;;
+    --proxy-url)
+      [[ $# -ge 2 ]] || { printf '%s\n' '--proxy-url requires a value' >&2; exit 2; }
+      proxy_url="$2"
+      shift 2
+      ;;
     -h|--help)
-      printf '%s\n' 'Usage: verify.sh [--root HOME] [--network]'
+      printf '%s\n' 'Usage: verify.sh [--root HOME] [--network] [--proxy-url URL]'
       exit 0
       ;;
     *)
@@ -24,6 +31,18 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ -n "$proxy_url" ]]; then
+  if [[ ! "$proxy_url" =~ ^http://(127\.0\.0\.1|localhost|\[::1\]):[1-9][0-9]{0,4}$ ]]; then
+    printf '%s\n' '--proxy-url must be a local HTTP endpoint' >&2
+    exit 2
+  fi
+  proxy_port="${proxy_url##*:}"
+  if (( 10#$proxy_port > 65535 )); then
+    printf '%s\n' '--proxy-url contains an invalid port' >&2
+    exit 2
+  fi
+fi
 
 failures=0
 ok() { printf 'OK   %s\n' "$1"; }
@@ -97,20 +116,30 @@ else
 fi
 
 if $network; then
-  if command -v curl >/dev/null 2>&1 && curl --silent --show-error --fail --max-time 8 https://www.baidu.com/ >/dev/null; then
-    ok 'domestic HTTPS endpoint'
-  else
-    fail 'domestic HTTPS endpoint'
+  if [[ -z "$proxy_url" ]]; then
+    proxy_url="$("$script_dir/discover_clash_proxy.sh" 2>/dev/null || true)"
   fi
-  if command -v curl >/dev/null 2>&1 && curl --silent --show-error --fail --max-time 12 https://github.com/ >/dev/null; then
-    ok 'overseas HTTPS endpoint'
+  if [[ -z "$proxy_url" ]]; then
+    fail 'Clash proxy endpoint could not be discovered'
   else
-    fail 'overseas HTTPS endpoint'
-  fi
-  if command -v git >/dev/null 2>&1 && git ls-remote --heads https://github.com/Lancetwang/Lancetwang.github.io.git >/dev/null 2>&1; then
-    ok 'GitHub Git read operation'
-  else
-    warn 'GitHub Git read operation failed or repository is unavailable'
+    if command -v curl >/dev/null 2>&1 && curl --proxy "$proxy_url" --silent --show-error --fail --max-time 8 https://www.baidu.com/ >/dev/null; then
+      ok 'domestic HTTPS endpoint through Clash'
+    else
+      fail 'domestic HTTPS endpoint through Clash'
+    fi
+    if command -v curl >/dev/null 2>&1 && curl --proxy "$proxy_url" --silent --show-error --fail --max-time 12 https://github.com/ >/dev/null; then
+      ok 'overseas HTTPS endpoint through Clash'
+    else
+      fail 'overseas HTTPS endpoint through Clash'
+    fi
+    if command -v git >/dev/null 2>&1 && env \
+      HTTP_PROXY="$proxy_url" HTTPS_PROXY="$proxy_url" \
+      http_proxy="$proxy_url" https_proxy="$proxy_url" \
+      git ls-remote --heads https://github.com/Lancetwang/setup-my-mac.git >/dev/null 2>&1; then
+      ok 'GitHub Git read operation through Clash'
+    else
+      warn 'GitHub Git read operation through Clash failed or repository is unavailable'
+    fi
   fi
 fi
 

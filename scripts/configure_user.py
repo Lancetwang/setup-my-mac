@@ -24,10 +24,20 @@ def validate_proxy(value: str) -> str:
 
 
 def validate_index(value: str) -> str:
-    parsed = urlparse(value.rstrip("/"))
-    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
-        raise ValueError("PyPI index must be an HTTPS URL without embedded credentials")
-    return value.rstrip("/")
+    normalized = value.rstrip("/")
+    parsed = urlparse(normalized)
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+        or '"' in normalized
+        or any(character.isspace() for character in normalized)
+    ):
+        raise ValueError("PyPI index must be a plain HTTPS URL without credentials, query, or fragment")
+    return normalized
 
 
 def managed_block(name: str, body: str) -> str:
@@ -39,7 +49,7 @@ def replace_or_append(existing: str, name: str, block: str) -> str:
     end = re.escape(END.format(name=name))
     pattern = re.compile(r"(?ms)^" + begin + r"\n.*?^" + end + r"(?:\n|$)")
     if pattern.search(existing):
-        return pattern.sub(block + "\n", existing, count=1)
+        return pattern.sub(lambda _: block + "\n", existing, count=1)
     if not existing.strip():
         return block + "\n"
     return existing.rstrip() + "\n\n" + block + "\n"
@@ -61,6 +71,8 @@ def write_managed(
     refuse_unmanaged: bool = False,
     mode: int | None = None,
 ) -> str:
+    if target.is_symlink():
+        raise RuntimeError("refusing to edit symlink: %s" % target)
     existing = target.read_text(encoding="utf-8") if target.exists() else ""
     marker = BEGIN.format(name=name)
     if refuse_unmanaged and existing.strip() and marker not in existing:
@@ -83,8 +95,6 @@ def write_managed(
         print("WOULD WRITE %s" % target)
         return "would-write"
 
-    if target.is_symlink():
-        raise RuntimeError("refusing to edit symlink: %s" % target)
     if existing:
         destination = backup_path(root, target)
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -125,17 +135,41 @@ def main() -> int:
 
     if args.font_size <= 0 or args.font_size > 200:
         parser.error("--font-size must be between 1 and 200")
-    if any(character in args.font_family or character in args.font_style for character in ("\n", "\r")):
-        parser.error("font values may not contain newlines")
+    if any(character in args.font_family or character in args.font_style for character in ("\n", "\r", '"')):
+        parser.error("font values may not contain newlines or double quotes")
 
     root = Path(args.root).expanduser().resolve() if args.root else Path.home()
-    root.mkdir(parents=True, exist_ok=True)
+    if root.exists() and not root.is_dir():
+        parser.error("--root must be a directory")
+    if args.apply:
+        root.mkdir(parents=True, exist_ok=True)
     mode = "apply" if args.apply else "dry-run"
     print("setup-my-mac user configuration (%s)" % mode)
     print("proxy: %s" % proxy)
     print("PyPI index: %s" % index)
 
     no_proxy = "localhost,127.0.0.1,::1"
+    path_block = "\n".join(
+        [
+            'case ":$PATH:" in',
+            '  *":$HOME/.local/bin:"*) ;;',
+            '  *) export PATH="$HOME/.local/bin:$PATH" ;;',
+            "esac",
+            "if command -v python3 >/dev/null 2>&1; then",
+            '  setup_my_mac_python_base="$(python3 -m site --user-base 2>/dev/null)"',
+            '  setup_my_mac_python_bin="$setup_my_mac_python_base/bin"',
+            '  if [ -n "$setup_my_mac_python_base" ] && [ -d "$setup_my_mac_python_bin" ]; then',
+            '    case ":$PATH:" in',
+            '      *":$setup_my_mac_python_bin:"*) ;;',
+            '      *) export PATH="$setup_my_mac_python_bin:$PATH" ;;',
+            "    esac",
+            "  fi",
+            "  unset setup_my_mac_python_base setup_my_mac_python_bin",
+            "fi",
+        ]
+    )
+    write_managed(root, root / ".zshrc", "user-path", path_block, apply=args.apply)
+
     shell_block = "\n".join(
         [
             "export HTTP_PROXY=%s" % shlex.quote(proxy),

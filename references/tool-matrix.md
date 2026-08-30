@@ -2,6 +2,7 @@
 
 | Concern | User-level target | Verification | Notes |
 | --- | --- | --- | --- |
+| User CLI path | `~/.zshrc` managed block | New `zsh -ic` finds `gh` and `uv` | Include `~/.local/bin` and Python's user script directory without duplicating PATH entries. |
 | Terminal proxy | `~/.zshrc` managed block | New `zsh -ic` prints the expected local proxy | Keep upper- and lower-case variables plus `NO_PROXY` for loopback. |
 | Codex proxy | `~/.codex/.env` mode 600 | Inspect keys without printing values; restart Codex | No wrapper launcher and no subscription URL. |
 | Ghostty | `~/Library/Application Support/com.mitchellh.ghostty/config.ghostty` | `ghostty +validate-config` | JetBrains Mono Medium, 16, bar cursor, tabs. |

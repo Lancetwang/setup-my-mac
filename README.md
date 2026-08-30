@@ -1,13 +1,15 @@
 # setup-my-mac
 
-一个面向个人 macOS 开发环境的 Codex skill。输入 Clash 订阅地址后，按需配置 Clash、终端/Codex 进程级代理、Ghostty、Git/gh、pip 和 uv。
+一个面向个人 macOS 开发环境的 Codex skill。输入 Clash 订阅地址后，指导 Agent 配置 Clash、终端/Codex 进程级代理、Ghostty、Git/gh、pip 和 uv。
+
+这是 Agent 工作流 skill，不是完全无人值守的安装器。Command Line Tools、macOS 权限提示、GitHub OAuth 和 Clash 图形界面导入仍可能需要用户确认。
 
 ## 使用
 
 这个仓库暂时作为项目维护，没有注入到其他 agent。使用时让 agent 显式读取：
 
 ```text
-请按 `<clone-dir>/setup-my-mac/SKILL.md` 初始化这台 Mac。
+请按 <clone-dir>/setup-my-mac/SKILL.md 初始化这台 Mac。
 Clash 订阅地址是：<你的订阅地址>
 ```
 

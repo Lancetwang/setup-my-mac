@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
 import sys
 import time
@@ -72,11 +73,12 @@ def main() -> int:
         result["name"] = name
         results.append(result)
 
-    reliable = [item for item in results if item["success"] == item["rounds"]]
-    reliable.sort(key=lambda item: float(item["median_seconds"]))
+    minimum_success = max(1, math.ceil(args.rounds * 0.8))
+    reliable = [item for item in results if int(item["success"]) >= minimum_success]
+    reliable.sort(key=lambda item: (-float(item["success_rate"]), float(item["median_seconds"])))
     selected = reliable[0] if reliable else None
 
-    payload = {"selected": selected, "candidates": results}
+    payload = {"selected": selected, "minimum_success": minimum_success, "candidates": results}
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
@@ -88,7 +90,7 @@ def main() -> int:
         if selected:
             print("selected: %s" % selected["url"])
         else:
-            print("selected: none; no mirror passed every sample", file=sys.stderr)
+            print("selected: none; no mirror reached the 80% reliability threshold", file=sys.stderr)
 
     return 0 if selected else 1
 
